@@ -1,0 +1,371 @@
+{
+  "name": "Google News Alert System",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1216,
+        -192
+      ],
+      "id": "cb93bd59-98a1-4791-a719-890dbd5e8dca",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n/**\n * Category keyword dictionary\n */\nconst categories = {\n  pakistan: [\n    \"pakistan\",\n    \"islamabad\",\n    \"karachi\",\n    \"lahore\",\n    \"rawalpindi\",\n    \"peshawar\",\n    \"quetta\",\n    \"pakistani\",\n    \"government\",\n    \"prime minister\",\n    \"army\",\n    \"asim\",\n    \"supreme court\",\n    \"election\"\n  ],\n\n  economy: [\n    \"economy\",\n    \"economic\",\n    \"finance\",\n    \"ministry\",\n    \"sbp\",\n    \"state bank\",\n    \"imf\",\n    \"rupee\",\n    \"dollar\",\n    \"inflation\",\n    \"tax\",\n    \"fbr\",\n    \"budget\",\n    \"stock\",\n    \"trade\",\n    \"exports\",\n    \"imports\"\n  ],\n\n  technology: [\n    \"technology\",\n    \"tech\",\n    \"ai\",\n    \"artificial intelligence\",\n    \"cybersecurity\",\n    \"cyber\",\n    \"data\",\n    \"software\",\n    \"cloud\",\n    \"aws\",\n    \"microsoft\",\n    \"google\",\n    \"openai\",\n    \"startup\",\n    \"digital\",\n    \"internet\",\n    \"app\",\n    \"apps\",\n    \"platform\",\n    \"innovation\"\n  ],\n\n  international: [\n    \"iran\",\n    \"israel\",\n    \"usa\",\n    \"u.s.\",\n    \"trump\",\n    \"china\",\n    \"india\",\n    \"russia\",\n    \"ukraine\",\n    \"gaza\",\n    \"palestine\",\n    \"qatar\",\n    \"saudi\"\n  ]\n};\n\nconst config = items[0]?.json?.config || {};\n\nconst enabledCategories = config.enabledCategories || [\"pakistan\"];\nconst matchMode = config.matchMode || \"ANY\";\nconst strictFiltering = config.strictFiltering ?? true;\n\nfunction normalize(text) {\n  return String(text || \"\")\n    .toLowerCase()\n    .replace(/\\s+/g, \" \")\n    .trim();\n}\n\nfunction findMatchingCategories(text) {\n  const matched = [];\n\n  for (const category of enabledCategories) {\n    const keywords = categories[category] || [];\n\n    const found = keywords.some(keyword => {\n      return text.includes(normalize(keyword));\n    });\n\n    if (found) {\n      matched.push(category);\n    }\n  }\n\n  return matched;\n}\n\nfunction shouldPass(matchedCategories) {\n  if (!strictFiltering) {\n    return true;\n  }\n\n  if (matchMode === \"ALL\") {\n    return enabledCategories.every(category =>\n      matchedCategories.includes(category)\n    );\n  }\n\n  return matchedCategories.length > 0;\n}\n\nconst filteredItems = [];\n\nfor (const item of items) {\n  const title = item.json.title || \"\";\n  const summary = item.json.contentSnippet || item.json.content || \"\";\n  const sourceText = `${title} ${summary}`;\n\n  const normalizedText = normalize(sourceText);\n  const matchedCategories = findMatchingCategories(normalizedText);\n\n  if (shouldPass(matchedCategories)) {\n    item.json.matched_categories = matchedCategories;\n    item.json.category_label = matchedCategories.length > 0\n      ? matchedCategories.join(\", \")\n      : \"general\";\n\n    item.json.filter_match_mode = matchMode;\n    item.json.enabled_categories = enabledCategories.join(\", \");\n\n    filteredItems.push(item);\n  }\n}\n\nreturn filteredItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -352,
+        -192
+      ],
+      "id": "74319f01-14fc-45ca-9bcf-b4ebf9f12d28",
+      "name": "Keyword Category Filter"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      projectName: \"Google News Monitoring System\",\n      workflowName: \"Google News to Discord\",\n\n      rssUrl: \"https://news.google.com/rss?hl=en-PK&gl=PK&ceid=PK:en\",\n\n      enabledCategories: [\n        \"pakistan\",\n        \"technology\"\n      ],\n\n      matchMode: \"ALL\", // ANY or ALL\n      strictFiltering: true,\n\n      maxArticles: 5,\n      maxEmbeds: 5,\n\n      logDir: \"C:\\\\n8n-logs\",\n\n      discord: {\n        title: \"Latest Monitored News Update\",\n        footer: \"Google News Monitoring System\"\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1008,
+        -192
+      ],
+      "id": "0f07e5c1-b181-40bb-a176-51f9680be39f",
+      "name": "Project Config"
+    },
+    {
+      "parameters": {
+        "jsCode": "const newsItems = $input.all();\n\n// Get config directly from Project Config node\nconst config = $(\"Project Config\").first().json;\n\nreturn newsItems.map(item => {\n  item.json.config = config;\n  return item;\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        -192
+      ],
+      "id": "4b4ffc78-3307-4cee-b8eb-e8ec2e0dd9d0",
+      "name": "Attach Config to News Items"
+    },
+    {
+      "parameters": {
+        "url": "={{$json.rssUrl}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -768,
+        -192
+      ],
+      "id": "454cf452-0533-4641-b346-071d75a02bee",
+      "name": "Google News RSS Reader"
+    },
+    {
+      "parameters": {
+        "maxItems": "={{$json.config.maxArticles}}"
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -192
+      ],
+      "id": "b255ed40-df13-477a-bdaa-2c4d08f80349",
+      "name": "Limit Articles"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\n\nconst config = $input.first().json.config || {};\nconst logDir = config.logDir || 'C:\\\\n8n-logs';\nconst sentLinksFile = path.join(logDir, 'sent-links.json');\n\nif (!fs.existsSync(logDir)) {\n  fs.mkdirSync(logDir, { recursive: true });\n}\n\nlet sentLinks = [];\n\nif (fs.existsSync(sentLinksFile)) {\n  try {\n    sentLinks = JSON.parse(fs.readFileSync(sentLinksFile, 'utf8'));\n  } catch (error) {\n    sentLinks = [];\n  }\n}\n\nconst sentSet = new Set(sentLinks);\n\nconst items = $input.all();\n\nconst newItems = items.filter(item => {\n  const link = item.json.link;\n  const title = item.json.title || \"\";\n\n  // Main unique key\n  const uniqueKey = link || title.toLowerCase().trim();\n\n  if (!uniqueKey) {\n    return false;\n  }\n\n  return !sentSet.has(uniqueKey);\n});\n\nreturn newItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        -192
+      ],
+      "id": "7c125ab0-ddcd-4379-ab73-3597ac6a6fa3",
+      "name": "Persistent Duplicate Filter"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b8a0b0de-3238-4e34-8581-1fd2416a3f15",
+              "leftValue": "={{$json.link}}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        -192
+      ],
+      "id": "3cc8b199-3729-4068-8439-84d91497b058",
+      "name": "Check New Articles"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst config = items[0]?.json?.config || {};\n\nconst MAX_EMBEDS = config.maxEmbeds || 5;\nconst embeds = [];\nconst sentArticles = [];\n\nfunction cleanText(text, maxLength = 300) {\n  if (!text) return \"No summary available.\";\n  const cleaned = String(text).replace(/<[^>]*>/g, \"\").trim();\n\n  if (cleaned.length <= maxLength) {\n    return cleaned;\n  }\n\n  return cleaned.slice(0, maxLength - 3) + \"...\";\n}\n\nfunction extractSource(title) {\n  if (!title) return \"\";\n  const parts = title.split(\" - \");\n  return parts.length > 1 ? parts[parts.length - 1] : \"\";\n}\n\nfor (let i = 0; i < Math.min(items.length, MAX_EMBEDS); i++) {\n  const article = items[i].json;\n\n  const title = cleanText(article.title || \"No title\", 250);\n  const link = article.link || \"\";\n  const summary = cleanText(article.contentSnippet || article.content || \"No summary available.\", 350);\n  const published = article.pubDate || article.isoDate || \"\";\n  const source = article.creator || article.source || extractSource(article.title);\n  const categoryLabel = article.category_label || \"general\";\n\n  embeds.push({\n    title: title,\n    url: link,\n    description: summary,\n    fields: [\n  {\n    name: \"Category\",\n    value: categoryLabel,\n    inline: true\n  },\n  {\n    name: \"Published\",\n    value: published || \"Unknown\",\n    inline: true\n  }\n],\n    text: source\n  ? `Source: ${source} | ${config.discord?.footer || \"Google News Automation\"}`\n  : (config.discord?.footer || \"Google News Automation\"),\n    timestamp: new Date().toISOString()\n  });\n\n  sentArticles.push({\n    title,\n    link,\n    published,\n    source,\n    category: categoryLabel\n  });\n}\n\nreturn [\n  {\n    json: {\n      content: `📰 **${config.discord?.title || \"Latest News Update\"}**`,\n      embeds,\n      sent_articles: sentArticles,\n      sent_count: sentArticles.length,\n      sent_at: new Date().toISOString(),\n      config\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        -192
+      ],
+      "id": "0e2d6b4e-88fa-4e24-9f31-a43d645d9851",
+      "name": "Prepare Discord Embed Payload"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "Your_Discord-Webhood_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{$json.discord_message}}"
+            },
+            {
+              "name": "embeds",
+              "value": "={{$json.embeds}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        784,
+        32
+      ],
+      "id": "6375c9b5-5c6b-468c-9529-ff6c50269f32",
+      "name": "Send Discord News Alert"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1104,
+        -192
+      ],
+      "id": "56cd07fc-a4e1-4108-b034-f161202d8ce3",
+      "name": "Merge Discord Response with Article Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fs = require('fs');\nconst path = require('path');\n\nconst item = $input.first().json;\nconst config = item.config || {};\nconst logDir = config.logDir || 'C:\\\\n8n-logs';\n\nconst logFile = path.join(logDir, 'news-log.json');\nconst sentLinksFile = path.join(logDir, 'sent-links.json');\n\nif (!fs.existsSync(logDir)) {\n  fs.mkdirSync(logDir, { recursive: true });\n}\n\nconst sentAt = item.sent_at || new Date().toISOString();\nconst articles = item.sent_articles || [];\n\nlet existingLogs = [];\nlet sentLinks = [];\n\nif (fs.existsSync(logFile)) {\n  try {\n    existingLogs = JSON.parse(fs.readFileSync(logFile, 'utf8'));\n  } catch (error) {\n    existingLogs = [];\n  }\n}\n\nif (fs.existsSync(sentLinksFile)) {\n  try {\n    sentLinks = JSON.parse(fs.readFileSync(sentLinksFile, 'utf8'));\n  } catch (error) {\n    sentLinks = [];\n  }\n}\n\nconst sentSet = new Set(sentLinks);\n\nconst newLogs = articles.map(article => {\n  const uniqueKey = article.link || article.title.toLowerCase().trim();\n\n  if (uniqueKey) {\n    sentSet.add(uniqueKey);\n  }\n\n  return {\n    sent_at: sentAt,\n    title: article.title || \"\",\n    link: article.link || \"\",\n    published: article.published || \"\",\n    source: article.source || \"\",\n    category: article.category || \"\",\n    workflow: config.workflowName || \"Google News to Discord\",\n    discord_status: item.statusCode || \"\",\n    discord_response_message: item.statusMessage || \"\"\n  };\n});\n\nexistingLogs.push(...newLogs);\n\n// Keep latest 500 logs\nif (existingLogs.length > 500) {\n  existingLogs = existingLogs.slice(-500);\n}\n\n// Keep latest 1000 sent links\nlet updatedSentLinks = Array.from(sentSet);\nif (updatedSentLinks.length > 1000) {\n  updatedSentLinks = updatedSentLinks.slice(-1000);\n}\n\nfs.writeFileSync(logFile, JSON.stringify(existingLogs, null, 2));\nfs.writeFileSync(sentLinksFile, JSON.stringify(updatedSentLinks, null, 2));\n\nreturn [\n  {\n    json: {\n      status: \"file_log_and_duplicate_store_updated\",\n      log_file: logFile,\n      sent_links_file: sentLinksFile,\n      new_logs_saved: newLogs.length,\n      total_logs_in_file: existingLogs.length,\n      total_sent_links: updatedSentLinks.length,\n      latest_logs: existingLogs.slice(-5)\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        -192
+      ],
+      "id": "332d2473-3617-4061-b849-9a113d1545ae",
+      "name": "Save Audit Log & Sent Links"
+    },
+    {
+      "parameters": {
+        "content": "This workflow monitors Google News RSS, filters articles by configurable categories, prevents duplicate alerts using a local sent-links file, sends Discord embed notifications, and saves audit logs locally."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1232,
+        -480
+      ],
+      "typeVersion": 1,
+      "id": "6b617a00-f0e0-42ae-8f19-18aa20b07d2a",
+      "name": "Sticky Note"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Project Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword Category Filter": {
+      "main": [
+        [
+          {
+            "node": "Limit Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Project Config": {
+      "main": [
+        [
+          {
+            "node": "Google News RSS Reader",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Config to News Items": {
+      "main": [
+        [
+          {
+            "node": "Keyword Category Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google News RSS Reader": {
+      "main": [
+        [
+          {
+            "node": "Attach Config to News Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit Articles": {
+      "main": [
+        [
+          {
+            "node": "Persistent Duplicate Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persistent Duplicate Filter": {
+      "main": [
+        [
+          {
+            "node": "Check New Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check New Articles": {
+      "main": [
+        [
+          {
+            "node": "Prepare Discord Embed Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Discord Embed Payload": {
+      "main": [
+        [
+          {
+            "node": "Send Discord News Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge Discord Response with Article Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Discord News Alert": {
+      "main": [
+        [
+          {
+            "node": "Merge Discord Response with Article Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Discord Response with Article Data": {
+      "main": [
+        [
+          {
+            "node": "Save Audit Log & Sent Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "4b9ggNP81wzVSrpY",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "58f02b9b-1708-42b3-ae22-4baac03cf150",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b1cee695754b019b2e6c3bb5a4e4dac347b9ee68fcc7ffbfaba3e9689a4ff381"
+  },
+  "id": "9G0UvliCcjUj1Ria",
+  "tags": []
+}

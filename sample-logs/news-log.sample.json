@@ -1,0 +1,13 @@
+[
+  {
+    "sent_at": "2026-05-13T07:20:50.236Z",
+    "title": "Example technology news related to Pakistan",
+    "link": "https://news.google.com/rss/articles/example",
+    "published": "Wed, 13 May 2026 06:07:17 GMT",
+    "source": "Example News Source",
+    "category": "pakistan, technology",
+    "workflow": "Google News to Discord",
+    "discord_status": 204,
+    "discord_response_message": "No Content"
+  }
+]

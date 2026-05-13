@@ -1,0 +1,101 @@
+{
+  "name": "Global Error Handler - Discord",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -688,
+        -176
+      ],
+      "id": "3ad9be0f-52dc-40b1-99c4-cb0aca4b33fd",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\nconst workflowName = item.workflow?.name || \"Unknown workflow\";\nconst workflowId = item.workflow?.id || \"Unknown workflow ID\";\n\nconst executionId = item.execution?.id || \"Not available\";\nconst executionUrl = item.execution?.url || \"Not available\";\nconst lastNode = item.execution?.lastNodeExecuted || \"Unknown node\";\nconst errorMessage = item.execution?.error?.message || \"No error message found\";\nconst errorStack = item.execution?.error?.stack || \"\";\nconst mode = item.execution?.mode || \"Unknown mode\";\n\nconst shortStack = errorStack\n  ? errorStack.slice(0, 900)\n  : \"No stack trace available\";\n\nreturn [\n  {\n    json: {\n      content: \"🚨 **n8n Workflow Failed**\",\n      embeds: [\n        {\n          title: \"Workflow Error Alert\",\n          description: `The workflow **${workflowName}** failed.`,\n          fields: [\n            {\n              name: \"Workflow\",\n              value: workflowName,\n              inline: true\n            },\n            {\n              name: \"Workflow ID\",\n              value: String(workflowId),\n              inline: true\n            },\n            {\n              name: \"Execution ID\",\n              value: String(executionId),\n              inline: true\n            },\n            {\n              name: \"Mode\",\n              value: String(mode),\n              inline: true\n            },\n            {\n              name: \"Last Node Executed\",\n              value: String(lastNode),\n              inline: false\n            },\n            {\n              name: \"Error Message\",\n              value: \"```\" + String(errorMessage).slice(0, 900) + \"```\",\n              inline: false\n            },\n            {\n              name: \"Execution URL\",\n              value: executionUrl !== \"Not available\" ? executionUrl : \"Not available\",\n              inline: false\n            },\n            {\n              name: \"Stack Trace Preview\",\n              value: \"```\" + shortStack + \"```\",\n              inline: false\n            }\n          ],\n          footer: {\n            text: \"n8n Error Monitoring\"\n          },\n          timestamp: new Date().toISOString()\n        }\n      ]\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        -176
+      ],
+      "id": "5431934f-0718-419a-9778-e7d8703f8601",
+      "name": "Prepare Discord Error Alert"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "Your_Discord-Webhook_URL",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "content",
+              "value": "={{$json.content}}"
+            },
+            {
+              "name": "embeds",
+              "value": "={{$json.embeds}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        -176
+      ],
+      "id": "8ff73f12-2b5f-47ed-8da6-9fbe96b3225a",
+      "name": "Send Error Alert to Discord"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Discord Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Discord Error Alert": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert to Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "f8ffe276-f9df-467d-90a6-11e748ec6fb3",
+  "meta": {
+    "instanceId": "b1cee695754b019b2e6c3bb5a4e4dac347b9ee68fcc7ffbfaba3e9689a4ff381"
+  },
+  "id": "4b9ggNP81wzVSrpY",
+  "tags": []
+}
